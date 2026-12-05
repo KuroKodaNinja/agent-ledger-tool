@@ -1,10 +1,9 @@
 import { expect, test } from "bun:test";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { LedgerError } from "../tools/src/errors.ts";
 import type { JsonObject } from "../tools/src/json.ts";
 import { writeKernelRecord } from "../tools/src/scaffold.ts";
-import { ledger, ledgerWithRun, withoutSuperuser } from "./support.ts";
+import { entriesUnder, ledger, ledgerRefusal, ledgerWithRun, withoutSuperuser } from "./support.ts";
 
 const RUN = "projects/alpha/runs/first";
 const CONTRACT = "projects/alpha/contracts/pr1";
@@ -17,18 +16,9 @@ const finding = { severity: "high", detail: "The write accepts the operator's ki
 const architect = { role: "architect", model: "gpt-6-astra", effort: "high", vote: "fail", confidence: 0.8, findings: [finding] };
 const round = { schema: "round@1", date: "2026-10-30", attempt: `${RUN}/goals/pr1/attempts/a1.json`, commit: "c".repeat(40), profile: "code", seats: [architect], passed: false };
 
-// Every entry under `dir`, however deep, relative to it.
-const entriesUnder = (dir: string): string[] => readdirSync(dir, { recursive: true, encoding: "utf8" }).sort();
-
 // The message the kernel's write refuses `record` at `path` with.
 function refusal(root: string, path: string, record: JsonObject): string {
-  try {
-    writeKernelRecord(root, { path, record });
-  } catch (error) {
-    if (error instanceof LedgerError) return error.message;
-    throw error;
-  }
-  throw new Error(`${path} was written`);
+  return ledgerRefusal(() => writeKernelRecord(root, { path, record }), path);
 }
 
 test("the kernel's write puts one record inside a run, creating the directories it names, and nothing else, so the ledger stays valid", () => {

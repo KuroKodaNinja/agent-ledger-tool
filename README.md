@@ -154,7 +154,8 @@ and the tool.
 
 The `exports` map in `package.json` names one module, `tools/src/index.ts`,
 which re-exports the surface and nothing else: the kernel's write,
-`writeKernelRecord`, and of a split's child's contract, `writeKernelContract`; its declaration of a run, `declareRun`, and the
+`writeKernelRecord`, and of a split's child's contract, `writeKernelContract`;
+the operator's write, `writeOperatorRecord`; its declaration of a run, `declareRun`, and the
 run's limits directory, `LIMITS_DIR`; the inspection, `inspectLedger`; the schema set of
 a ledger at a root, `ledgerSchemas`, and `loadSchemas` for a directory
 of schemas; the tables a dependant names paths and kinds with, the
@@ -176,6 +177,12 @@ it takes back a write the ledger would not be valid with, or could not
 be inspected with. So it writes nothing, or one record into a ledger that
 stays valid.
 
+The operator writes their records through `writeOperatorRecord`, with
+the same checks and the same taking back, of the operator's kinds only:
+an operator asking to write one of a kernel's is refused. A tool that
+answers for the operator, such as a command writing their budget
+decision, writes through it rather than by hand.
+
 A kernel writes the contract of a goal a split made through
 `writeKernelContract`, at `<run>/goals/<goal>/contract.md`, the goal's
 directory in the run, exactly as given. It refuses any other path, a
@@ -183,9 +190,9 @@ path already taken and a ledger `validate` does not pass, and takes back
 a contract the ledger would not be valid with, so it too writes nothing
 or one contract into a ledger that stays valid.
 
-One path writes the operator's records for them: `declareRun`, through
-which a kernel writes a run as the operator declared it elsewhere, such
-as in a Kubernetes resource. It takes the run's path
+One path lets a kernel write the operator's records for them:
+`declareRun`, through which a kernel writes a run as the operator
+declared it elsewhere, such as in a Kubernetes resource. It takes the run's path
 (`projects/<project>/runs/<name>`), its title and date, its contracts
 and repository, and its limits record:
 

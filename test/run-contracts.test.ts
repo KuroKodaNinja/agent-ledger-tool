@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { LedgerError } from "../tools/src/errors.ts";
 import { writeKernelContract } from "../tools/src/scaffold.ts";
-import { ledger, ledgerWithRun } from "./support.ts";
+import { ledger, ledgerRefusal, ledgerWithRun } from "./support.ts";
 
 const RUN = "projects/alpha/runs/first";
 const CHILD = `${RUN}/goals/pr1-a/contract.md`;
@@ -11,13 +10,7 @@ const contract = (title = "A child of pr1") => `---\nschema: "contract@1"\ntitle
 
 // The message the kernel's contract write refuses `text` at `path` with.
 function refusal(root: string, path: string, text: string): string {
-  try {
-    writeKernelContract(root, { path, text });
-  } catch (error) {
-    if (error instanceof LedgerError) return error.message;
-    throw error;
-  }
-  throw new Error(`${path} was written`);
+  return ledgerRefusal(() => writeKernelContract(root, { path, text }), path);
 }
 
 test("the kernel's contract write puts a split's child's contract in its goal's directory in the run, exactly as given, and the ledger stays valid", () => {
