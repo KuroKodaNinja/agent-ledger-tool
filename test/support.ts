@@ -1,7 +1,8 @@
 import { test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { LedgerError } from "../tools/src/errors.ts";
 
 /** A test that takes a permission away, which a superuser would not feel, so it is skipped as one. */
 export const withoutSuperuser = test.skipIf(process.getuid?.() === 0);
@@ -120,3 +121,17 @@ export const LIMITS = {
   stagnationRepeats: 2,
   kit: { commit: "0".repeat(40) },
 };
+
+/** Every entry under `dir`, however deep, relative to it, sorted. */
+export const entriesUnder = (dir: string): string[] => readdirSync(dir, { recursive: true, encoding: "utf8" }).sort();
+
+/** The message a write of the library refuses with: `write` must throw a {@link LedgerError}, and `what` names what it would have written when it does not. */
+export function ledgerRefusal(write: () => unknown, what: string): string {
+  try {
+    write();
+  } catch (error) {
+    if (error instanceof LedgerError) return error.message;
+    throw error;
+  }
+  throw new Error(`${what} was written`);
+}

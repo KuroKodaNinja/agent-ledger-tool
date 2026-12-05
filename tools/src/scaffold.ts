@@ -4,7 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { LedgerError, UsageError } from "./errors.ts";
 import type { JsonObject } from "./json.ts";
 import { CONTRACT_FILE, DECISION_FILE, DocKind, FOLDERS, manifestFile, NAME_RULE, OWNER_DIRS, OwnerKind } from "./layout.ts";
-import { KERNEL_RECORD_KINDS, parseSchemaName, PATH_RULE, RUN_FILE, RUN_GOALS_DIR, RunKind } from "./layout.ts";
+import { KERNEL_RECORD_KINDS, OPERATOR_RECORD_KINDS, parseSchemaName, PATH_RULE, RUN_FILE, RUN_GOALS_DIR, RunKind } from "./layout.ts";
 import { ledgerSchemas, type SchemaSet } from "./schema.ts";
 import { checkRunRecord, decisionNumber, type Inspection, inspectLedger, type Problem } from "./validate.ts";
 
@@ -63,6 +63,14 @@ export interface NewKernelRecord {
   /** Where it goes: its path in the ledger, inside an existing run, which becomes its identity. */
   readonly path: string;
   /** The record, whose `schema` field names a kind a kernel writes. */
+  readonly record: JsonObject;
+}
+
+/** One of the operator's records inside a run, as the operator writes it: where it goes, and the record. */
+export interface NewOperatorRecord {
+  /** Where it goes: its path in the ledger, inside an existing run, which becomes its identity. */
+  readonly path: string;
+  /** The record, whose `schema` field names a kind the operator writes. */
   readonly record: JsonObject;
 }
 
@@ -303,7 +311,7 @@ export function createRun(root: string, schemas: SchemaSet, input: NewRun): stri
 
 const describe = (problems: readonly Problem[]): string => problems.map((problem) => `${problem.path}: ${problem.message}`).join("; ");
 
-// Takes a kernel's write back, and says the ledger needs looking at when that fails too.
+// Takes a write back, and says the ledger needs looking at when that fails too.
 function takeBack(undo: () => void, path: string): void {
   try {
     undo();
@@ -323,10 +331,29 @@ function takeBack(undo: () => void, path: string): void {
  * or the record cannot be written.
  */
 export function writeKernelRecord(root: string, input: NewKernelRecord): string {
+  return writeRunRecord(root, input, { who: "a kernel", kinds: KERNEL_RECORD_KINDS });
+}
+
+/**
+ * Writes one of the operator's records inside a run, a `limits`, `budget-decision` or `vouch` record, and returns
+ * its path in the ledger, with every guarantee {@link writeKernelRecord} gives: validated with the schemas of the
+ * ledger at `root`, exactly as `validate` does, nothing else written, and the write taken back when the ledger would
+ * not be valid with it, or cannot be inspected with it. It writes only the kinds the operator writes, never a
+ * kernel's.
+ * @throws {LedgerError} when the record is not a valid record of a kind the operator writes, the ledger is not valid,
+ * the path is not inside an existing run or already holds something, the ledger would not be valid with the record,
+ * or the record cannot be written.
+ */
+export function writeOperatorRecord(root: string, input: NewOperatorRecord): string {
+  return writeRunRecord(root, input, { who: "the operator", kinds: OPERATOR_RECORD_KINDS });
+}
+
+// One record inside a run, by the writer `who`, who writes only `kinds`: the checks both writers share.
+function writeRunRecord(root: string, input: { readonly path: string; readonly record: JsonObject }, writer: { readonly who: string; readonly kinds: readonly string[] }): string {
   const schemas = ledgerSchemas(root);
   const named = parseSchemaName(input.record.schema);
-  if (named.ok && !KERNEL_RECORD_KINDS.includes(named.kind)) {
-    throw new LedgerError(`${input.path}: schema: is a ${named.kind} record, which a kernel does not write; a kernel writes ${KERNEL_RECORD_KINDS.join(", ")}`);
+  if (named.ok && !writer.kinds.includes(named.kind)) {
+    throw new LedgerError(`${input.path}: schema: is a ${named.kind} record, which ${writer.who} does not write; ${writer.who} writes ${writer.kinds.join(", ")}`);
   }
   const checked = checkRunRecord(input.record, input.path, schemas);
   if (!checked.ok) throw new LedgerError(describe(checked.problems));

@@ -1,31 +1,22 @@
 import { expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { LedgerError } from "../tools/src/errors.ts";
 import type { JsonObject } from "../tools/src/json.ts";
 import { declareRun, type RunDeclaration, writeKernelRecord } from "../tools/src/scaffold.ts";
-import { LIMITS, ledger, ledgerWithRun } from "./support.ts";
+import { entriesUnder, LIMITS, ledger, ledgerRefusal, ledgerWithRun } from "./support.ts";
 
 const RUN = "projects/alpha/runs/second";
 const CONTRACT = "projects/alpha/contracts/pr1";
 const REPOSITORY = { remote: "https://git.example/acme/widgets.git", branch: "main" };
 const DECLARATION: RunDeclaration = { run: RUN, title: "Second", date: "2026-11-17", contracts: [CONTRACT], repository: REPOSITORY, limits: LIMITS };
 
-// Every entry under `dir`, however deep, relative to it.
-const entriesUnder = (dir: string): string[] => readdirSync(dir, { recursive: true, encoding: "utf8" }).sort();
 const json = (root: string, path: string): unknown => JSON.parse(readFileSync(join(root, path), "utf8"));
 // Every file in the ledger with what it holds, to show a refusal left it as it was.
 const snapshot = (root: string): Record<string, string> => Object.fromEntries(entriesUnder(root).filter((entry) => entry.endsWith(".json") || entry.endsWith(".md")).map((entry) => [entry, readFileSync(join(root, entry), "utf8")]));
 
 // The message `declareRun` refuses `declaration` with.
 function refusal(root: string, declaration: RunDeclaration): string {
-  try {
-    declareRun(root, declaration);
-  } catch (error) {
-    if (error instanceof LedgerError) return error.message;
-    throw error;
-  }
-  throw new Error(`${declaration.run} was declared`);
+  return ledgerRefusal(() => declareRun(root, declaration), declaration.run);
 }
 
 test("a run that does not exist is made, open, with its declaration and its limits as the first version, and the ledger stays valid", () => {
