@@ -160,9 +160,9 @@ run's limits directory, `LIMITS_DIR`; the inspection, `inspectLedger`; the schem
 a ledger at a root, `ledgerSchemas`, and `loadSchemas` for a directory
 of schemas; the tables a dependant names paths and kinds with, the
 kinds the operator and the kernel write, the folders and the owner
-kinds and the run's own file, frozen where they are defined; the
-error; and the types each carries. That
-module is the one list of the surface. A deep import of any other module
+kinds, the kinds a run may hold, `RunPurpose`, and the run's own
+file, frozen where they are defined; the error; and the types each
+carries. That module is the one list of the surface. A deep import of any other module
 does not resolve.
 
 A run's records have two writers. The operator writes `limits`,
@@ -193,13 +193,17 @@ or one contract into a ledger that stays valid.
 One path lets a kernel write the operator's records for them:
 `declareRun`, through which a kernel writes a run as the operator
 declared it elsewhere, such as in a Kubernetes resource. It takes the run's path
-(`projects/<project>/runs/<name>`), its title and date, its contracts
-and repository, and its limits record:
+(`projects/<project>/runs/<name>`), its title and date, its kind, its
+contracts and repository, and its limits record. The kind, one of
+`RunPurpose`, is `build` for a run that builds its goals and `review`
+for one that reviews a commit someone else built:
 
 - a run that does not exist is made, open, with its `run.json` and its
   limits as `limits/1.json`, together;
-- a run that exists must declare the same contracts, in the same order,
-  and the same repository, or it is refused, naming what differs; its
+- a run that exists must declare the same kind, the same contracts, in
+  the same order, and the same repository, or it is refused, naming what
+  differs; a run whose record names no kind holds a build, its schema's
+  default, so a run declared before kinds is never taken as a review; its
   limits are written as the next version only when they differ from its
   latest, and equal limits write nothing.
 

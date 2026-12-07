@@ -58,6 +58,11 @@ export const RunKind = Object.freeze({ Run: "run" } as const);
 /** A member of {@link RunKind}. */
 export type RunKind = (typeof RunKind)[keyof typeof RunKind];
 
+/** What a run does with its goals, the `kind` its record holds: builds each, or reviews one commit someone else built. */
+export const RunPurpose = Object.freeze({ Build: "build", Review: "review" } as const);
+/** A member of {@link RunPurpose}. */
+export type RunPurpose = (typeof RunPurpose)[keyof typeof RunPurpose];
+
 /** The one table of what an owner keeps beside its manifest, each kind in a folder of its own: the documents, and a project's runs. */
 export const FOLDERS: Readonly<Record<DocKind | RunKind, string>> = Object.freeze({
   plan: "plans",

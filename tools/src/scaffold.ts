@@ -4,7 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { LedgerError, UsageError } from "./errors.ts";
 import type { JsonObject } from "./json.ts";
 import { CONTRACT_FILE, DECISION_FILE, DocKind, FOLDERS, manifestFile, NAME_RULE, OWNER_DIRS, OwnerKind } from "./layout.ts";
-import { KERNEL_RECORD_KINDS, OPERATOR_RECORD_KINDS, parseSchemaName, PATH_RULE, RUN_FILE, RUN_GOALS_DIR, RunKind } from "./layout.ts";
+import { KERNEL_RECORD_KINDS, OPERATOR_RECORD_KINDS, parseSchemaName, PATH_RULE, RUN_FILE, RUN_GOALS_DIR, RunKind, type RunPurpose } from "./layout.ts";
 import { ledgerSchemas, type SchemaSet } from "./schema.ts";
 import { checkRunRecord, decisionNumber, type Inspection, inspectLedger, type Problem } from "./validate.ts";
 
@@ -90,6 +90,8 @@ export interface RunDeclaration {
   readonly title: string;
   /** The day it is declared, as YYYY-MM-DD. */
   readonly date: string;
+  /** Whether it builds its goals or reviews a commit someone else built, which its record holds as `kind`. */
+  readonly kind: RunPurpose;
   /** The goal contracts it drives, by their paths in the ledger, in order. */
   readonly contracts: readonly string[];
   /** The product repository its goals change. */
@@ -437,14 +439,15 @@ function commitAll(root: string, writes: readonly Write[]): () => void {
 
 /**
  * Writes a run as its Program declares it, the one way a kernel writes an operator's record. A run that does not
- * exist is made, open, with its `run.json` naming the declaration's contracts and repository, and its limits as
- * `limits/1.json`. A run that exists must already declare those contracts, in that order, and that repository; its
- * limits are written as the next version only when they differ from its latest. What is written is written together,
- * and taken back when the ledger would not be valid with it, so a call that returns leaves a valid ledger.
+ * exist is made, open, with its `run.json` naming the declaration's kind, contracts and repository, and its limits
+ * as `limits/1.json`. A run that exists must already declare that kind, those contracts, in that order, and that
+ * repository, a run naming no kind holding the one its schema gives by default; its limits are written as the next
+ * version only when they differ from its latest. What is written is written together, and taken back when the ledger
+ * would not be valid with it, so a call that returns leaves a valid ledger.
  * @throws {UsageError} when the run's name or the run record breaks the run schema.
  * @throws {LedgerError} when the ledger is not valid, the path is not a run's in an existing project, the run declares
- * other contracts or another repository, the limits are not a valid limits record, the ledger would not be valid with
- * what is written, or it cannot be written.
+ * another kind, other contracts or another repository, the limits are not a valid limits record, the ledger would not
+ * be valid with what is written, or it cannot be written.
  */
 export function declareRun(root: string, input: RunDeclaration): DeclaredRun {
   const schemas = ledgerSchemas(root);
@@ -459,10 +462,13 @@ export function declareRun(root: string, input: RunDeclaration): DeclaredRun {
   let version = 1;
   if (!exists) {
     if (!inspection.projects.has(project)) throw new LedgerError(`no project at ${OWNER_DIRS.project}/${project}`);
-    const record = newRecord(schemas, RunKind.Run, { title: input.title, date: input.date, contracts: [...input.contracts], repository: { remote: input.repository.remote, branch: input.repository.branch } });
+    const record = newRecord(schemas, RunKind.Run, { title: input.title, date: input.date, kind: input.kind, contracts: [...input.contracts], repository: { remote: input.repository.remote, branch: input.repository.branch } });
     writes.push({ path: `${input.run}/${RUN_FILE}`, text: asText(record) });
   } else {
-    const held = readJson(root, `${input.run}/${RUN_FILE}`) as { contracts?: unknown; repository?: unknown };
+    const held = readJson(root, `${input.run}/${RUN_FILE}`) as { schema: string; kind?: unknown; contracts?: unknown; repository?: unknown };
+    // A record that names no kind holds the one its schema gives by default.
+    const kind = held.kind ?? schemas.defaults(`${held.schema}.json`).kind;
+    if (kind !== input.kind) throw new LedgerError(`${input.run}: already declares the kind ${JSON.stringify(kind ?? null)}, not ${JSON.stringify(input.kind)}`);
     if (!isDeepStrictEqual(held.contracts ?? [], [...input.contracts])) throw new LedgerError(`${input.run}: already declares the contracts ${JSON.stringify(held.contracts ?? [])}, not ${JSON.stringify(input.contracts)}`);
     const repository = { remote: input.repository.remote, branch: input.repository.branch };
     if (!isDeepStrictEqual(held.repository, repository)) throw new LedgerError(`${input.run}: already declares the repository ${JSON.stringify(held.repository ?? null)}, not ${JSON.stringify(repository)}`);

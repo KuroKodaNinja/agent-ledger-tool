@@ -2,13 +2,14 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { JsonObject } from "../tools/src/json.ts";
+import { RunPurpose } from "../tools/src/layout.ts";
 import { declareRun, type RunDeclaration, writeKernelRecord } from "../tools/src/scaffold.ts";
-import { entriesUnder, LIMITS, ledger, ledgerRefusal, ledgerWithRun } from "./support.ts";
+import { entriesUnder, LIMITS, ledger, ledgerRefusal, ledgerWithRun, writeJson } from "./support.ts";
 
 const RUN = "projects/alpha/runs/second";
 const CONTRACT = "projects/alpha/contracts/pr1";
 const REPOSITORY = { remote: "https://git.example/acme/widgets.git", branch: "main" };
-const DECLARATION: RunDeclaration = { run: RUN, title: "Second", date: "2026-11-17", contracts: [CONTRACT], repository: REPOSITORY, limits: LIMITS };
+const DECLARATION: RunDeclaration = { run: RUN, title: "Second", date: "2026-11-17", kind: RunPurpose.Build, contracts: [CONTRACT], repository: REPOSITORY, limits: LIMITS };
 
 const json = (root: string, path: string): unknown => JSON.parse(readFileSync(join(root, path), "utf8"));
 // Every file in the ledger with what it holds, to show a refusal left it as it was.
@@ -23,7 +24,7 @@ test("a run that does not exist is made, open, with its declaration and its limi
   const root = ledgerWithRun();
   expect(declareRun(root, DECLARATION)).toStrictEqual({ run: RUN, created: true, limits: 1 });
   expect(entriesUnder(join(root, RUN))).toStrictEqual(["limits", "limits/1.json", "run.json"]);
-  expect(json(root, `${RUN}/run.json`)).toMatchObject({ schema: "run@1", title: "Second", date: "2026-11-17", status: "open", contracts: [CONTRACT], repository: REPOSITORY });
+  expect(json(root, `${RUN}/run.json`)).toMatchObject({ schema: "run@1", title: "Second", date: "2026-11-17", status: "open", kind: RunPurpose.Build, contracts: [CONTRACT], repository: REPOSITORY });
   expect(json(root, `${RUN}/limits/1.json`)).toStrictEqual(LIMITS);
   expect(ledger(["validate"], root).code).toBe(0);
 });
@@ -50,6 +51,36 @@ test("a run that declares other contracts or another repository is refused, nami
   expect(refusal(root, { ...DECLARATION, contracts: [CONTRACT, "projects/alpha/contracts/pr2"] })).toBe(`${RUN}: already declares the contracts ["${CONTRACT}"], not ["${CONTRACT}","projects/alpha/contracts/pr2"]`);
   expect(refusal(root, { ...DECLARATION, repository: { ...REPOSITORY, branch: "next" } })).toContain(`${RUN}: already declares the repository`);
   expect(refusal(root, { ...DECLARATION, limits: { ...LIMITS, budget: { ...(LIMITS.budget as JsonObject), perGoal: 7200 } }, repository: { ...REPOSITORY, branch: "next" } })).toContain("already declares the repository");
+  expect(snapshot(root)).toStrictEqual(before);
+});
+
+test("a run is made holding the kind it is declared with, so a review is declared a review", () => {
+  const root = ledgerWithRun();
+  expect(declareRun(root, { ...DECLARATION, kind: RunPurpose.Review })).toStrictEqual({ run: RUN, created: true, limits: 1 });
+  expect(json(root, `${RUN}/run.json`)).toMatchObject({ kind: RunPurpose.Review });
+  expect(declareRun(root, { ...DECLARATION, kind: RunPurpose.Review })).toStrictEqual({ run: RUN, created: false, limits: 1 });
+  expect(ledger(["validate"], root).code).toBe(0);
+});
+
+test("a run that exists is refused another kind, naming both, and nothing is written", () => {
+  const root = ledgerWithRun();
+  declareRun(root, DECLARATION);
+  const before = snapshot(root);
+  expect(refusal(root, { ...DECLARATION, kind: RunPurpose.Review })).toBe(`${RUN}: already declares the kind "build", not "review"`);
+  // Another kind is refused even beside limits that changed, which would otherwise write their next version.
+  expect(refusal(root, { ...DECLARATION, kind: RunPurpose.Review, limits: { ...LIMITS, budget: { ...(LIMITS.budget as JsonObject), perGoal: 7200 } } })).toBe(`${RUN}: already declares the kind "build", not "review"`);
+  expect(snapshot(root)).toStrictEqual(before);
+});
+
+test("a run whose record names no kind holds a build, its schema's default, so it is never taken as a review", () => {
+  const root = ledgerWithRun();
+  declareRun(root, DECLARATION);
+  const { kind: _kind, ...unkinded } = json(root, `${RUN}/run.json`) as JsonObject;
+  writeJson(join(root, RUN, "run.json"), unkinded);
+  expect(ledger(["validate"], root).code).toBe(0);
+  const before = snapshot(root);
+  expect(refusal(root, { ...DECLARATION, kind: RunPurpose.Review })).toBe(`${RUN}: already declares the kind "build", not "review"`);
+  expect(declareRun(root, DECLARATION)).toStrictEqual({ run: RUN, created: false, limits: 1 });
   expect(snapshot(root)).toStrictEqual(before);
 });
 

@@ -24,7 +24,7 @@ test("new run creates a run under a project, and the run's records validate by t
     stdout: `created ${RUN}\n`,
     stderr: "",
   });
-  expect(JSON.parse(readFileSync(join(root, RUN, "run.json"), "utf8"))).toStrictEqual({ schema: "run@1", title: "The first program", date: DATE, status: "open", contracts: [] });
+  expect(JSON.parse(readFileSync(join(root, RUN, "run.json"), "utf8"))).toStrictEqual({ schema: "run@1", title: "The first program", date: DATE, status: "open", contracts: [], kind: "build" });
   writeJson(join(root, RUN, "vouches/1.json"), vouch);
   writeJson(join(root, RUN, "goals/g1/vouches/security.json"), { ...vouch, seat: "architect" });
   expect(ledger(["validate"], root)).toMatchObject({ code: 0, stdout: "the ledger is valid\n" });
