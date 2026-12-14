@@ -41,7 +41,7 @@ lives:
 | `program` | `programs/<name>/program.json` |
 | `plan`, `decision`, `contract`, `research`, `handoff` | a project's or program's `plans/`, `decisions/`, `contracts/`, `research/`, `handoffs/`, each a Markdown document with YAML frontmatter; a contract is a directory holding `contract.md` |
 | `run` | `projects/<name>/runs/<program>/`, a directory of JSON records |
-| a run's record kinds | files in a run: the operator's `limits`, `budget-decision` and `vouch`, and the kernel's `attempt`, `round`, `budget-grant`, `budget-request`, `attestation`, `landing`, `goal-state`, `halt`, `supervision` and `supervision-end` |
+| a run's record kinds | files in a run: the operator's `limits`, `budget-decision` and `vouch`, and the kernel's `attempt`, `round`, `budget-grant`, `budget-request`, `attestation`, `landing`, `goal-state`, `halt`, `supervision`, `supervision-made` and `supervision-end` |
 
 ## The rules `validate` enforces
 

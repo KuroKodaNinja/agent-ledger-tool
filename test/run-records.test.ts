@@ -68,6 +68,7 @@ const kernelRecords: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   [`${RUN}/goals/pr1/state.json`]: { schema: "goal-state@1", date: DATE, goal: CONTRACT, phase: "judging", attempt: ATTEMPT, round: ROUND },
   [`${RUN}/halt.json`]: { schema: "halt@1", date: DATE, cause: "operator-stop", goals: [CONTRACT] },
   [`${RUN}/supervisions/1-1.json`]: supervision,
+  [`${RUN}/supervisions/1-1-made.json`]: { schema: "supervision-made@1", date: DATE, number: 1, try: 1, made: "2026-10-30T10:00:20.000Z" },
   [`${RUN}/supervisions/1-1-end.json`]: { schema: "supervision-end@1", date: DATE, number: 1, try: 1, end: "unanswered" },
   [`${RUN}/supervisions/1-2.json`]: { ...supervision, try: 2, handle: "kernel-first-s1-t2-supervisor" },
   [`${RUN}/supervisions/1-2-end.json`]: { schema: "supervision-end@1", date: DATE, number: 1, try: 2, end: "answered" },
@@ -272,15 +273,18 @@ test("the kernel's kinds refuse an effort above xhigh, a phase, cause, vote or s
   ]);
 });
 
-test("a supervisor run's records refuse a third try, an ask of no known kind, an end of no known kind, and a halt for no known cause, each at its field", () => {
+test("a supervisor run's records refuse a third try, an ask of no known kind, an end of no known kind, a made moment that is not a UTC instant, and a halt for no known cause, each at its field", () => {
   const root = ledgerWithRun();
   writeJson(join(root, RUN, "limits/1.json"), limits);
   writeJson(join(root, RUN, "supervisions/1-3.json"), { ...supervision, try: 3, ask: { kind: "later" } });
   writeJson(join(root, RUN, "supervisions/1-3-end.json"), { schema: "supervision-end@1", date: DATE, number: 1, try: 1, end: "shrugged" });
+  writeJson(join(root, RUN, "supervisions/1-3-made.json"), { schema: "supervision-made@1", date: DATE, number: 1, try: 3, made: "2026-10-30 10:00:20" });
   writeJson(join(root, RUN, "halt.json"), { schema: "halt@1", date: DATE, cause: "supervisor-bored", goals: [] });
   expect(problems(ledger(["validate"], root))).toStrictEqual([
     `${RUN}/halt.json: cause: must be one of "stagnation", "operator-stop", "budget-denied", "supervisor-stop", "supervisor-failed"`,
     `${RUN}/supervisions/1-3-end.json: end: must be one of "answered", "unanswered", "lost", "deadline"`,
+    `${RUN}/supervisions/1-3-made.json: made: is not in the required form`,
+    `${RUN}/supervisions/1-3-made.json: try: must be at most 2`,
     `${RUN}/supervisions/1-3.json: ask.kind: must be one of "start", "decide"`,
     `${RUN}/supervisions/1-3.json: try: must be at most 2`,
   ]);

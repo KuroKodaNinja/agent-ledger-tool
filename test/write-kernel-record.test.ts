@@ -31,15 +31,17 @@ test("the kernel's write puts one record inside a run, creating the directories 
   expect(ledger(["validate"], root)).toMatchObject({ code: 0, stdout: "the ledger is valid\n" });
 });
 
-test("the kernel's write writes a supervisor run's start and end, and a halt the run can cause, and the written records pass validate", () => {
+test("the kernel's write writes a supervisor run's start, the moment its sandbox was made, and its end, and a halt the run can cause, and the written records pass validate", () => {
   const root = ledgerWithRun();
   const seat = { harness: "claude-code", model: "claude-sonnet-5-5", effort: "medium", image: { image: "registry.example/claude-code:1", digest: `sha256:${"a".repeat(64)}` } };
   const run = { schema: "supervision@1", date: "2026-10-30", number: 1, try: 1, ask: { kind: "decide", goal: CONTRACT, round: 1 }, handle: "kernel-first-s1-t1-supervisor", seat, limits: `${RUN}/limits/1.json`, started: "2026-10-30T10:00:00.000Z" };
-  // A run has one end, so each end a run can have is given a run of its own.
+  // A run has one end, so each end a run can have is given a run of its own; a lost run's sandbox may never have been made.
   const ends = ["answered", "unanswered", "lost", "deadline"].flatMap((end, index): [string, JsonObject][] => {
     const number = index + 1;
+    const made: [string, JsonObject][] = end === "lost" ? [] : [[`${RUN}/supervisions/${number}-1-made.json`, { schema: "supervision-made@1", date: "2026-10-30", number, try: 1, made: "2026-10-30T10:00:20.000Z" }]];
     return [
       [`${RUN}/supervisions/${number}-1.json`, { ...run, number, handle: `kernel-first-s${number}-t1-supervisor` }],
+      ...made,
       [`${RUN}/supervisions/${number}-1-end.json`, { schema: "supervision-end@1", date: "2026-10-30", number, try: 1, end }],
     ];
   });
@@ -62,7 +64,7 @@ test("the kernel's write refuses the operator's kinds, an invalid record, a path
   const root = ledgerWithRun();
   writeKernelRecord(root, { path: `${RUN}/halt.json`, record: halt });
   const before = entriesUnder(join(root, RUN));
-  const writes = "which a kernel does not write; a kernel writes attempt, round, budget-grant, budget-request, attestation, landing, goal-state, halt, supervision, supervision-end";
+  const writes = "which a kernel does not write; a kernel writes attempt, round, budget-grant, budget-request, attestation, landing, goal-state, halt, supervision, supervision-made, supervision-end";
   const notInRun = "does not belong in a run: a run holds <name>.json records, in directories named in lowercase letters, digits, and hyphens, and a goal's contract.md in its directory under goals/";
   const refusals: readonly (readonly [string, JsonObject, string])[] = [
     [`${RUN}/decisions/1.json`, decision, `${RUN}/decisions/1.json: schema: is a budget-decision record, ${writes}`],

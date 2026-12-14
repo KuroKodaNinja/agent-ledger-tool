@@ -33,7 +33,7 @@
       "maximum": 2
     },
     "ask": {
-      "description": "What the supervisor is asked to decide: which goals to start, at the program's start; or, after a failed round, what to do with one goal, which goal and round name. Goal and round are given exactly for a decide ask.",
+      "description": "What the supervisor is asked to decide: which goals to start, at the program's start; or, after a failure, what to do with one goal: the goal, and the failed round, or the failed attempt when it failed before a round. A decide ask gives the goal, and exactly one of round and attempt.",
       "type": "object",
       "required": [
         "kind"
@@ -52,6 +52,11 @@
         },
         "round": {
           "description": "The failed round the decision follows, numbered from 1 across the goal.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "description": "The failed attempt the decision follows, when it failed before a round: a builder's bound or a collect failure, numbered from 1 across the goal.",
           "type": "integer",
           "minimum": 1
         }
@@ -92,7 +97,7 @@
       "$ref": "defs@1.json#/$defs/path"
     },
     "started": {
-      "description": "When the kernel asked for the supervisor's sandbox, as a UTC instant: its wall clock counts from here, so a kernel opened again charges the time already run.",
+      "description": "When the kernel asked for the supervisor's sandbox, as a UTC instant. The run's wall clock counts from its supervision-made@1, and from here only for a run with none whose sandbox a kernel opened again found.",
       "type": "string",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{3})?Z$"
     },

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "When one supervisor run's sandbox was made: the moment its wall clock starts",
+  "type": "object",
+  "required": ["schema", "date", "number", "try", "made"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "supervision-made@1" },
+    "date": { "$ref": "defs@1.json#/$defs/date" },
+    "number": { "description": "The ask's number, as its supervision@1 records it.", "type": "integer", "minimum": 1 },
+    "try": { "description": "The run's try, as its supervision@1 records it.", "type": "integer", "minimum": 1, "maximum": 2 },
+    "made": {
+      "description": "When the provider had made the run's sandbox, as a UTC instant read from the kernel's clock: the run's wall clock and its seconds count from here, so time the provider spent refusing to make it is neither charged nor run against its deadline.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{3})?Z$"
+    },
+    "links": { "$ref": "defs@1.json#/$defs/links" }
+  }
+}
