@@ -10,9 +10,13 @@
     "number": { "description": "The ask's number, as its supervision@1 records it.", "type": "integer", "minimum": 1 },
     "try": { "description": "The run's try, as its supervision@1 records it.", "type": "integer", "minimum": 1, "maximum": 2 },
     "end": {
-      "description": "answered: the decision was made and the kernel ended the sandbox; unanswered: the sandbox ended with no decision made; lost: the sandbox was gone; deadline: it ran past its wall clock and the kernel ended it.",
+      "description": "answered: the decision was made and the kernel ended the sandbox; unanswered: the sandbox ended with no decision made; lost: the sandbox was gone, or the provider failed to make it; deadline: it ran past its wall clock and the kernel ended it.",
       "enum": ["answered", "unanswered", "lost", "deadline"]
     },
+    "cause": { "description": "For a lost run whose sandbox the provider failed to make, the provider's message.", "type": "string", "minLength": 1 },
+    "seconds": { "description": "The run's seconds, rounded up, measured by the kernel: from its supervision-made@1's made to its end, 0 for a run whose sandbox was never made, and from its supervision@1's start for a run with no supervision-made@1 whose sandbox a kernel opened again found, and for every run ended before kernels recorded supervision-made@1. Optional only so ends written before it stay valid.", "type": "integer", "minimum": 0 },
     "links": { "$ref": "defs@1.json#/$defs/links" }
-  }
+  },
+  "if": { "required": ["cause"] },
+  "then": { "properties": { "end": { "const": "lost" } } }
 }
