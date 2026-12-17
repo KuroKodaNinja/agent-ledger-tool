@@ -64,7 +64,7 @@ test("the kernel's write refuses the operator's kinds, an invalid record, a path
   const root = ledgerWithRun();
   writeKernelRecord(root, { path: `${RUN}/halt.json`, record: halt });
   const before = entriesUnder(join(root, RUN));
-  const writes = "which a kernel does not write; a kernel writes attempt, round, budget-grant, budget-request, attestation, landing, goal-state, halt, supervision, supervision-made, supervision-end";
+  const writes = "which a kernel does not write; a kernel writes attempt, round, budget-grant, budget-request, attestation, landing, goal-state, halt, supervision, supervision-made, supervision-end, host-run";
   const notInRun = "does not belong in a run: a run holds <name>.json records, in directories named in lowercase letters, digits, and hyphens, and a goal's contract.md in its directory under goals/";
   const refusals: readonly (readonly [string, JsonObject, string])[] = [
     [`${RUN}/decisions/1.json`, decision, `${RUN}/decisions/1.json: schema: is a budget-decision record, ${writes}`],
@@ -106,5 +106,23 @@ withoutSuperuser("a write the ledger cannot be inspected with is taken back too"
     process.umask(mask);
   }
   expect(entriesUnder(join(root, RUN))).toStrictEqual(["run.json"]);
+  expect(ledger(["validate"], root)).toMatchObject({ code: 0, stdout: "the ledger is valid\n" });
+});
+
+test("the kernel's write writes a host's run of a claim, however it ended, and an attestation naming the runs that answered, and the written records pass validate", () => {
+  const root = ledgerWithRun();
+  const claim = { criterion: 1, host: "vz", command: "bun run test:vz" };
+  const run = { schema: "host-run@1", date: "2026-10-30", round: ROUND, claim, runner: "mac-one", commit: "c".repeat(40), started: "2026-10-30T10:00:00.000Z", ended: "2026-10-30T10:30:00.000Z", stdout: "", stderr: "", facts: { bun: "1.4.2" } };
+  const runs: [string, JsonObject][] = [
+    [`${RUN}/host-runs/1.json`, { ...run, end: "exited", exitStatus: 0 }],
+    [`${RUN}/host-runs/2.json`, { ...run, end: "exited", exitStatus: 1, stderr: "1 fail\n" }],
+    [`${RUN}/host-runs/3.json`, { ...run, end: "bound" }],
+    [`${RUN}/host-runs/4.json`, { ...run, end: "lost" }],
+  ];
+  const attestation = { schema: "attestation@1", date: "2026-10-30", round: ROUND, commit: "c".repeat(40), seats: [{ role: "architect", model: "gpt-6-astra", effort: "high" }], vouches: [], hostRuns: [`${RUN}/host-runs/1.json`] };
+  for (const [path, record] of [[ROUND, round] as [string, JsonObject], ...runs, [`${RUN}/goals/pr1/attestation.json`, attestation] as [string, JsonObject]]) {
+    expect(writeKernelRecord(root, { path, record })).toBe(path);
+    expect(JSON.parse(readFileSync(join(root, path), "utf8"))).toStrictEqual(record);
+  }
   expect(ledger(["validate"], root)).toMatchObject({ code: 0, stdout: "the ledger is valid\n" });
 });

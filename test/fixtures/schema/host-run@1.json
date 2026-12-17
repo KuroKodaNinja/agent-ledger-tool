@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "One host's run of a check a round's seats listed as provable only on that host: the evidence that answers the claim, or fails the round",
+  "type": "object",
+  "required": ["schema", "date", "round", "claim", "runner", "commit", "started", "ended", "end", "stdout", "stderr", "facts"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "host-run@1" },
+    "date": { "$ref": "defs@1.json#/$defs/date" },
+    "round": { "description": "The round whose seats listed the claim, by its path in the ledger.", "$ref": "defs@1.json#/$defs/path" },
+    "claim": { "description": "The claim the run checks, as the seats listed it: one run answers it for every seat that listed it.", "$ref": "round@1.json#/$defs/hostClaim" },
+    "runner": { "description": "The runner that ran it, by the name its certificate holds.", "$ref": "defs@1.json#/$defs/name" },
+    "commit": { "description": "The judged commit, whose tree the kernel gave the runner.", "$ref": "defs@1.json#/$defs/commit" },
+    "started": { "description": "When the kernel lent the claim to the runner, as a UTC instant read from the kernel's clock.", "$ref": "#/$defs/instant" },
+    "ended": { "description": "When the kernel recorded the run's end, as a UTC instant read from the kernel's clock.", "$ref": "#/$defs/instant" },
+    "end": { "description": "How the run ended: its command exited, with the status it gave; or without one, past its bound, or lost, its runner gone quiet. Only an exit of 0 answers the claim; anything else fails the round.", "enum": ["exited", "bound", "lost"] },
+    "exitStatus": { "description": "The command's exit status, present exactly when it exited.", "type": "integer", "minimum": 0, "maximum": 255 },
+    "stdout": { "description": "The last of the command's standard output, as the runner sent it, at most 64 KiB as the kernel keeps it.", "type": "string" },
+    "stderr": { "description": "The last of the command's standard error, as the runner sent it, at most 64 KiB as the kernel keeps it.", "type": "string" },
+    "facts": { "description": "What the run ran on, as the runner reported it, such as its operating system and tool versions, each a name and a version, at most 16 of them, each at most 200 characters.", "type": "object", "additionalProperties": { "type": "string", "minLength": 1 } },
+    "links": { "$ref": "defs@1.json#/$defs/links" }
+  },
+  "if": { "properties": { "end": { "const": "exited" } } },
+  "then": { "required": ["exitStatus"] },
+  "$defs": {
+    "instant": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{3})?Z$" }
+  }
+}

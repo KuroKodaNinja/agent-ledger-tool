@@ -12,7 +12,9 @@
     "profile": { "description": "The panel profile seated, by its name in the limits.", "$ref": "defs@1.json#/$defs/name" },
     "seats": { "description": "Every seat as the kernel seated it, with its vote as cast.", "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/seat" } },
     "passed": { "description": "The round's vote: true only when every seat passed or is vouched.", "type": "boolean" },
-    "links": { "$ref": "defs@1.json#/$defs/links" }
+    "kernel": { "description": "The kernel image that seated the round and counted its votes, as its ProgramClass named it; absent when the kernel was not told its image.", "$ref": "limits@1.json#/$defs/image" },
+    "links": { "$ref": "defs@1.json#/$defs/links" },
+    "cluster": { "description": "The cluster the round asked its cluster provider for, when its contract declares a cluster check and its program names a provider: the name it was asked for under and, when the round went on without one, why.", "type": "object", "required": ["name"], "additionalProperties": false, "properties": { "name": { "type": "string", "minLength": 1 }, "failure": { "type": "string", "minLength": 1 } } }
   },
   "$defs": {
     "seat": {
@@ -26,10 +28,22 @@
         "vote": { "description": "What the seat returned: pass, fail with findings, or inconclusive with a cause.", "enum": ["pass", "fail", "inconclusive"] },
         "confidence": { "description": "The seat's confidence in its vote, from 0 to 1, as it gave it.", "type": "number", "minimum": 0, "maximum": 1 },
         "findings": { "description": "The seat's findings as it gave them; empty when it found nothing.", "type": "array", "items": { "$ref": "#/$defs/finding" } },
-        "cause": { "description": "Why the seat was inconclusive, as it gave it; required exactly when its vote is inconclusive.", "type": "string", "minLength": 1 }
+        "needsHost": { "description": "The claims the seat could not check on its own platform, each provable only by a check command the contract declares for another host; the round does not land until each is answered by a vouch. Absent when the seat listed none.", "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/hostClaim" } },
+        "cause": { "description": "Why the seat was inconclusive, as it gave it; required exactly when its vote is inconclusive.", "type": "string", "minLength": 1 },
+        "seconds": { "description": "The seat's seconds, rounded up: each of its sittings and each probe it ran, from the kernel asking for the sandbox to its removal, summed. Optional only so rounds written before it stay valid.", "type": "integer", "minimum": 0 }
       },
       "if": { "required": ["vote"], "properties": { "vote": { "const": "inconclusive" } } },
       "then": { "required": ["cause"] }
+    },
+    "hostClaim": {
+      "type": "object",
+      "required": ["criterion", "host", "command"],
+      "additionalProperties": false,
+      "properties": {
+        "criterion": { "description": "The contract's acceptance criterion the claim belongs to, by its number.", "type": "integer", "minimum": 1 },
+        "host": { "description": "The host the contract declares the command for, such as apple-container or cluster.", "$ref": "defs@1.json#/$defs/name" },
+        "command": { "description": "The check command, as the contract writes it, that would prove the claim on that host.", "type": "string", "minLength": 1 }
+      }
     },
     "finding": {
       "type": "object",

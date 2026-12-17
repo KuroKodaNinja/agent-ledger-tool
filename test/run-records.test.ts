@@ -48,6 +48,22 @@ const supervision = {
   limits: `${RUN}/limits/1.json`,
   started: "2026-10-30T10:00:00.000Z",
 };
+const CLAIM = { criterion: 2, host: "vz", command: "bun run test:vz" };
+const hostRun = {
+  schema: "host-run@1",
+  date: DATE,
+  round: ROUND,
+  claim: CLAIM,
+  runner: "mac-one",
+  commit: SHA,
+  started: "2026-10-30T10:00:00.000Z",
+  ended: "2026-10-30T10:30:00.000Z",
+  end: "exited",
+  exitStatus: 0,
+  stdout: "42 pass\n",
+  stderr: "",
+  facts: { macos: "26.1", container: "0.9.0", bun: "1.4.2" },
+};
 /** One valid record of each kind the kernel writes, by its path in the run. */
 const kernelRecords: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   [ATTEMPT]: {
@@ -73,6 +89,7 @@ const kernelRecords: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   [`${RUN}/supervisions/1-2.json`]: { ...supervision, try: 2, handle: "kernel-first-s1-t2-supervisor" },
   [`${RUN}/supervisions/1-2-end.json`]: { schema: "supervision-end@1", date: DATE, number: 1, try: 2, end: "answered" },
   [`${RUN}/supervisions/2-1.json`]: { ...supervision, number: 2, ask: { kind: "decide", goal: CONTRACT, round: 1 }, handle: "kernel-first-s2-t1-supervisor" },
+  [`${RUN}/host-runs/1.json`]: hostRun,
 };
 
 test("a run holding a limits record and a budget decision validates, and an unknown version of either kind is refused", () => {
@@ -287,5 +304,28 @@ test("a supervisor run's records refuse a third try, an ask of no known kind, an
     `${RUN}/supervisions/1-3-made.json: try: must be at most 2`,
     `${RUN}/supervisions/1-3.json: ask.kind: must be one of "start", "decide"`,
     `${RUN}/supervisions/1-3.json: try: must be at most 2`,
+  ]);
+});
+
+test("an attestation may name the host runs that answered its seats' claims, and a host run that ended past its bound or lost holds no exit status", () => {
+  const root = ledgerWithRun();
+  writeJson(join(root, RUN, "host-runs/1.json"), hostRun);
+  writeJson(join(root, RUN, "host-runs/2.json"), { ...hostRun, end: "bound", exitStatus: undefined });
+  writeJson(join(root, RUN, "host-runs/3.json"), { ...hostRun, end: "lost", exitStatus: undefined, stdout: "", facts: {} });
+  writeJson(join(root, ATTESTATION), { ...kernelRecords[ATTESTATION], vouches: [], hostRuns: [`${RUN}/host-runs/1.json`] });
+  expect(ledger(["validate"], root)).toMatchObject({ code: 0, stdout: "the ledger is valid\n" });
+});
+
+test("a host run is refused at its field when it exited but gives no status, ends in a way the schema does not name, or names a claim that is not a host claim", () => {
+  const root = ledgerWithRun();
+  writeJson(join(root, RUN, "host-runs/1.json"), { ...hostRun, exitStatus: undefined });
+  writeJson(join(root, RUN, "host-runs/2.json"), { ...hostRun, end: "shrugged" });
+  writeJson(join(root, RUN, "host-runs/3.json"), { ...hostRun, claim: { criterion: 0, host: "Mac Host", command: "" } });
+  expect(problems(ledger(["validate"], root))).toStrictEqual([
+    `${RUN}/host-runs/1.json: exitStatus: is required`,
+    `${RUN}/host-runs/2.json: end: must be one of "exited", "bound", "lost"`,
+    `${RUN}/host-runs/3.json: claim.command: must not be empty`,
+    `${RUN}/host-runs/3.json: claim.criterion: must be at least 1`,
+    `${RUN}/host-runs/3.json: claim.host: is not in the required form`,
   ]);
 });

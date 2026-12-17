@@ -41,7 +41,7 @@ lives:
 | `program` | `programs/<name>/program.json` |
 | `plan`, `decision`, `contract`, `research`, `handoff` | a project's or program's `plans/`, `decisions/`, `contracts/`, `research/`, `handoffs/`, each a Markdown document with YAML frontmatter; a contract is a directory holding `contract.md` |
 | `run` | `projects/<name>/runs/<program>/`, a directory of JSON records |
-| a run's record kinds | files in a run: the operator's `limits`, `budget-decision` and `vouch`, and the kernel's `attempt`, `round`, `budget-grant`, `budget-request`, `attestation`, `landing`, `goal-state`, `halt`, `supervision`, `supervision-made` and `supervision-end` |
+| a run's record kinds | files in a run: the operator's `limits`, `budget-decision` and `vouch`, and the kernel's `attempt`, `round`, `budget-grant`, `budget-request`, `attestation`, `landing`, `goal-state`, `halt`, `supervision`, `supervision-made`, `supervision-end` and `host-run` |
 
 ## The rules `validate` enforces
 
@@ -167,7 +167,7 @@ does not resolve.
 
 A run's records have two writers. The operator writes `limits`,
 `budget-decision` and `vouch` records. A kernel writes the other kinds,
-`attempt` to `supervision-end` in the table above, through
+the kernel's in the table above, through
 `writeKernelRecord`, which validates with the ledger's schemas, as
 `validate` does, and writes only those kinds: a kernel asking to write
 one of the operator's is refused. It also refuses
